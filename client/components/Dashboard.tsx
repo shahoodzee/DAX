@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import Navbar from "./Navbar";
 import AdvancedFilter, { FilterState } from "./AdvancedFilter";
-import CreateAccountModal from "./CreateAccountModal";
 import Sidebar from "./Sidebar";
 import { GameAccount } from "@shared/types";
 import { useAuth } from "@/context/AuthContext";
@@ -85,7 +84,6 @@ export default function Dashboard() {
                 currentFilters={filters}
               />
 
-              <CreateAccountModal />
             </div>
           </div>
 

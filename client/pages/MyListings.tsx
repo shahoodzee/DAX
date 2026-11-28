@@ -17,6 +17,7 @@ import {
 } from "@/utils/filterUtils";
 import { useAuth } from "@/context/AuthContext";
 import { fetchMyListings, toGameAccount } from "@/lib/api";
+import CreateAccountModal from "@/components/CreateAccountModal";
 
 export default function MyListings() {
   const { session } = useAuth();
@@ -198,6 +199,7 @@ export default function MyListings() {
                 onFiltersChange={setFilters}
                 currentFilters={filters}
               />
+              <CreateAccountModal />
             </div>
           </div>
 
