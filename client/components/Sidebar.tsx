@@ -1,7 +1,8 @@
-import { NavLink } from "react-router-dom";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TrendingUp, Home, Grid3X3, Users, Settings } from "lucide-react";
+import React from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { LayoutDashboard, ShoppingBag, List, Users, User, Settings, LogOut } from "lucide-react";
+import { useUser } from "@/lib/auth";
+import { supabase } from "@/lib/supabaseClient";
 
 export interface SidebarStats {
   totalListings: number;
@@ -9,70 +10,113 @@ export interface SidebarStats {
   featuredCount: number;
 }
 
-export default function Sidebar({ stats }: { stats: SidebarStats }) {
-  const navItems: { to: string; label: string; icon: React.ElementType; badge?: string }[] = [
-    { to: "/dashboard", label: "Dashboard", icon: Home },
-    { to: "/marketplace", label: "Marketplace", icon: Grid3X3 },
-    { to: "/my-listings", label: "My Listings", icon: TrendingUp },
-    { to: "/community", label: "Community", icon: Users },
-    { to: "/settings", label: "Settings", icon: Settings },
-  ];
+const NAV_MAIN = [
+  { to: "/dashboard",   label: "Dashboard",   icon: LayoutDashboard },
+  { to: "/marketplace", label: "Marketplace", icon: ShoppingBag },
+  { to: "/my-listings", label: "My Listings", icon: List },
+  { to: "/community",   label: "Community",   icon: Users },
+];
+
+const NAV_BOTTOM = [
+  { to: "/profile",  label: "Profile",  icon: User },
+  { to: "/settings", label: "Settings", icon: Settings },
+];
+
+const linkBase: React.CSSProperties = {
+  display: "flex", alignItems: "center", gap: 10,
+  padding: "9px 12px", borderRadius: 8,
+  fontSize: 13, fontWeight: 400, textDecoration: "none",
+  color: "#7889aa", transition: "background 0.1s, color 0.1s",
+};
+
+const linkActive: React.CSSProperties = {
+  background: "#001f24", color: "#00e5ff", fontWeight: 500,
+};
+
+function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: React.ElementType }) {
+  return (
+    <NavLink to={to} style={{ textDecoration: "none", display: "block" }}>
+      {({ isActive }) => (
+        <div style={{ ...linkBase, ...(isActive ? linkActive : {}) }}>
+          <Icon size={18} strokeWidth={1.5} />
+          {label}
+        </div>
+      )}
+    </NavLink>
+  );
+}
+
+export default function Sidebar({ stats: _stats, filterPanel }: { stats: SidebarStats; filterPanel?: React.ReactNode }) {
+  const user = useUser();
+  const navigate = useNavigate();
+  const username = user?.user_metadata?.username ?? user?.email?.split("@")[0] ?? "User";
+  const initial = username[0]?.toUpperCase() ?? "U";
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    navigate("/login");
+  }
 
   return (
-    <div className="hidden lg:block fixed left-0 top-0 h-full w-64 bg-gradient-to-b from-valorant-dark to-gray-900 border-r border-valorant-cyan/20 z-40">
-      <div className="p-6">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-10 h-10 valorant-gradient rounded-lg flex items-center justify-center">
-            <TrendingUp className="w-6 h-6 text-white" />
+    <nav style={{
+      width: 256, minWidth: 256, height: "100vh",
+      position: "sticky", top: 0,
+      background: "#141c24",
+      borderRight: "1px solid rgba(255,255,255,0.08)",
+      display: "flex", flexDirection: "column",
+      overflowY: "auto", flexShrink: 0,
+      fontFamily: "'Inter', system-ui, sans-serif",
+    }}>
+      {/* Logo */}
+      <div style={{ padding: "20px 16px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{
+            width: 32, height: 32, background: "#00e5ff",
+            borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+          }}>
+            <span style={{ color: "#0d1117", fontWeight: 900, fontSize: 15, letterSpacing: "-0.04em" }}>D</span>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-valorant-gold">DAX</h1>
-            <p className="text-xs text-gray-400">Digital Assets Exchange</p>
-          </div>
+          <span style={{ fontWeight: 800, fontSize: 17, color: "#e8edf5", letterSpacing: "-0.03em" }}>DAX</span>
         </div>
-
-        <nav className="space-y-2">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.label}
-              to={item.to}
-              className={({ isActive }) =>
-                `w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 group ${
-                  isActive
-                    ? "bg-valorant-red/20 text-valorant-red border border-valorant-red/30"
-                    : "text-gray-400 hover:text-white hover:bg-gray-800"
-                }`
-              }
-            >
-              <item.icon className="w-5 h-5 group-hover:text-valorant-cyan" />
-              <span className="font-medium">{item.label}</span>
-              {item.badge && (
-                <Badge className="ml-auto bg-valorant-gold text-black text-xs">{item.badge}</Badge>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-
-        <Card className="mt-8 bg-gradient-to-r from-gray-800 to-gray-900 border-gray-700">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-valorant-gold">Quick Stats</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-xs">
-            <div className="flex justify-between">
-              <span className="text-gray-500">Total Listings:</span>
-              <span className="text-gray-200 font-bold">{stats.totalListings}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Avg Price:</span>
-              <span className="text-gray-200 font-bold">${stats.averagePrice}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Featured:</span>
-              <span className="text-gray-200 font-bold">{stats.featuredCount}</span>
-            </div>
-          </CardContent>
-        </Card>
       </div>
-    </div>
+
+      {/* Main nav */}
+      <div style={{ flex: 1, padding: 8, display: "flex", flexDirection: "column", gap: 1 }}>
+        {NAV_MAIN.map((item) => <NavItem key={item.to} {...item} />)}
+
+        <div style={{ height: 1, background: "rgba(255,255,255,0.08)", margin: "6px 0" }} />
+
+        {NAV_BOTTOM.map((item) => <NavItem key={item.to} {...item} />)}
+      </div>
+
+      {/* Filter panel (injected by parent, e.g. Marketplace) */}
+      {filterPanel}
+
+      {/* Account card */}
+      <div style={{ padding: 8, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 8 }}>
+          <div style={{
+            width: 32, height: 32, borderRadius: 999,
+            background: "#1e3a5f", display: "flex", alignItems: "center", justifyContent: "center",
+            flexShrink: 0, fontSize: 13, fontWeight: 700, color: "#00e5ff",
+          }}>
+            {initial}
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: "#e8edf5", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {username}
+            </div>
+            <div style={{ fontSize: 11, color: "#7889aa" }}>Verified seller</div>
+          </div>
+          <button
+            onClick={handleLogout}
+            style={{ background: "none", border: "none", cursor: "pointer", padding: 0, color: "#7889aa", display: "flex" }}
+            aria-label="Sign out"
+          >
+            <LogOut size={15} strokeWidth={1.5} />
+          </button>
+        </div>
+      </div>
+    </nav>
   );
 }

@@ -1,37 +1,91 @@
-import Navbar from "@/components/Navbar";
 import Sidebar from "@/components/Sidebar";
 import AccountCard from "@/components/AccountCard";
-import AdvancedFilter, { FilterState } from "@/components/AdvancedFilter";
-import { applyAdvancedFilters, getFilterSummary, hasActiveFilters } from "@/utils/filterUtils";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchGameAccounts, toGameAccount } from "@/lib/api";
 import type { GameAccount } from "@shared/types";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Search, Filter, Loader2, X } from "lucide-react";
+import { Loader2, Filter } from "lucide-react";
+
+const D = {
+  bg: "#0d1117", s2: "#141c24", s3: "#1a2332",
+  ln: "rgba(255,255,255,0.08)", la: "rgba(0,229,255,0.40)",
+  ink: "#e8edf5", mu: "#7889aa",
+  acc: "#00e5ff", accS: "#001f24",
+  cta: "#e63946",
+};
+
+const inputStyle: React.CSSProperties = {
+  width: "100%", padding: "9px 12px",
+  background: D.s2, border: `1px solid ${D.ln}`, borderRadius: 6,
+  color: D.ink, fontSize: 14, fontFamily: "inherit", outline: "none",
+  boxSizing: "border-box",
+};
+
+const selectStyle: React.CSSProperties = {
+  width: "100%", padding: "7px 10px",
+  background: D.s2, border: `1px solid ${D.ln}`, borderRadius: 6,
+  color: D.ink, fontSize: 13, fontFamily: "inherit", outline: "none",
+  cursor: "pointer",
+};
+
+type SortKey = "price-asc" | "price-desc" | "newest" | "featured";
+
+const RANK_OPTIONS = ["Any rank", "Iron — Gold", "Plat — Ascendant", "Immortal — Radiant"];
+const SKIN_OPTIONS = ["Any", "10+ skins", "50+ skins", "100+ skins"];
+const SORT_OPTIONS: { label: string; value: SortKey }[] = [
+  { label: "Price: low to high", value: "price-asc" },
+  { label: "Price: high to low", value: "price-desc" },
+  { label: "Newest first", value: "newest" },
+  { label: "Featured first", value: "featured" },
+];
+
+const GAME_TYPES = [
+  { label: "All games", value: null },
+  { label: "Valorant", value: "Valorant" },
+  { label: "CS2", value: "CS2" },
+  { label: "Fortnite", value: "Fortnite" },
+  { label: "Steam", value: "Steam" },
+  { label: "League of Legends", value: "LeagueOfLegends" },
+  { label: "Overwatch", value: "Overwatch" },
+];
+
+function skinCountMin(option: string): number {
+  if (option === "10+ skins") return 10;
+  if (option === "50+ skins") return 50;
+  if (option === "100+ skins") return 100;
+  return 0;
+}
 
 export default function Marketplace() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedGameType, setSelectedGameType] = useState<string | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [advancedFilters, setAdvancedFilters] = useState<FilterState>({
-    gameType: "all",
-    weaponTypes: [],
-    skinTypes: [],
-    specificCombinations: [],
-    searchTerm: "",
-  });
+  const [selectedGame, setSelectedGame] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortKey>("price-asc");
 
-  const effectiveGameType = advancedFilters.gameType !== "all" ? advancedFilters.gameType : selectedGameType;
+  // Sidebar filter state (draft + applied)
+  const [draftMin, setDraftMin] = useState("$0");
+  const [draftMax, setDraftMax] = useState("$500");
+  const [draftRank, setDraftRank] = useState("Any rank");
+  const [draftSkins, setDraftSkins] = useState("Any");
+  const [appliedMin, setAppliedMin] = useState(0);
+  const [appliedMax, setAppliedMax] = useState(500);
+  const [appliedRank, setAppliedRank] = useState("Any rank");
+  const [appliedSkins, setAppliedSkins] = useState("Any");
+
+  function applyFilters() {
+    const min = parseInt(draftMin.replace(/\D/g, "")) || 0;
+    const max = parseInt(draftMax.replace(/\D/g, "")) || 9999;
+    setAppliedMin(min);
+    setAppliedMax(max);
+    setAppliedRank(draftRank);
+    setAppliedSkins(draftSkins);
+  }
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["gameAccounts", searchQuery, effectiveGameType],
+    queryKey: ["gameAccounts", searchQuery, selectedGame],
     queryFn: () =>
       fetchGameAccounts({
         searchTerm: searchQuery || undefined,
-        accountType: effectiveGameType || undefined,
+        accountType: selectedGame || undefined,
         transactionStatus: "Available",
       }),
   });
@@ -42,12 +96,37 @@ export default function Marketplace() {
   );
   const totalCount = data?.data?.totalCount ?? 0;
 
-  const accounts = useMemo(
-    () => hasActiveFilters(advancedFilters)
-      ? applyAdvancedFilters(allAccounts, advancedFilters)
-      : allAccounts,
-    [allAccounts, advancedFilters],
-  );
+  const accounts = useMemo(() => {
+    let list: GameAccount[] = allAccounts;
+
+    // Price filter
+    list = list.filter((a) => a.price >= appliedMin && a.price <= appliedMax);
+
+    // Rank filter
+    if (appliedRank !== "Any rank") {
+      list = list.filter((a) => {
+        if (!a.rank) return false;
+        if (appliedRank === "Iron — Gold") return /iron|bronze|silver|gold/i.test(a.rank);
+        if (appliedRank === "Plat — Ascendant") return /plat|diamond|ascendant/i.test(a.rank);
+        if (appliedRank === "Immortal — Radiant") return /immortal|radiant|global|supreme/i.test(a.rank);
+        return true;
+      });
+    }
+
+    // Skin count filter
+    const minSkins = skinCountMin(appliedSkins);
+    if (minSkins > 0) {
+      list = list.filter((a) => (a.numberOfSkins ?? a.skins?.length ?? 0) >= minSkins);
+    }
+
+    // Sort
+    if (sort === "price-asc") list = [...list].sort((a, b) => a.price - b.price);
+    else if (sort === "price-desc") list = [...list].sort((a, b) => b.price - a.price);
+    else if (sort === "newest") list = [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    else if (sort === "featured") list = [...list].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+
+    return list;
+  }, [allAccounts, appliedMin, appliedMax, appliedRank, appliedSkins, sort]);
 
   const stats = useMemo(() => {
     const totalListings = totalCount;
@@ -57,157 +136,175 @@ export default function Marketplace() {
     return { totalListings, averagePrice, featuredCount };
   }, [accounts, totalCount]);
 
-  const handleAdvancedFiltersChange = (filters: FilterState) => {
-    setAdvancedFilters(filters);
-    if (filters.gameType !== "all") {
-      setSelectedGameType(filters.gameType);
-    }
-  };
+  const chipStyle = (active: boolean): React.CSSProperties => ({
+    padding: "6px 14px", borderRadius: 999,
+    border: `1px solid ${active ? D.la : D.ln}`,
+    background: active ? D.accS : D.s2,
+    color: active ? D.acc : D.mu,
+    fontSize: 12, fontWeight: 500, cursor: "pointer",
+    fontFamily: "Inter, system-ui, sans-serif",
+  });
 
-  const clearAdvancedFilters = () => {
-    setAdvancedFilters({
-      gameType: "all",
-      weaponTypes: [],
-      skinTypes: [],
-      specificCombinations: [],
-      searchTerm: "",
-    });
-  };
+  const filterPanel = (
+    <div style={{
+      padding: "16px 8px 8px", borderTop: `1px solid ${D.ln}`, flex: 1,
+      display: "flex", flexDirection: "column", gap: 0,
+    }}>
+      <div style={{
+        fontSize: 11, fontWeight: 600, color: D.mu,
+        letterSpacing: "0.08em", textTransform: "uppercase",
+        padding: "0 12px", marginBottom: 12,
+      }}>Filters</div>
 
-  const gameTypes = [
-    { label: "Valorant", value: "Valorant" },
-    { label: "CS2", value: "CS2" },
-    { label: "Fortnite", value: "Fortnite" },
-    { label: "Steam", value: "Steam" },
-    { label: "League of Legends", value: "LeagueOfLegends" },
-    { label: "Overwatch", value: "Overwatch" },
-  ];
+      {/* Price range */}
+      <div style={{ padding: "0 12px", marginBottom: 16 }}>
+        <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 8 }}>Price range</div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input
+            value={draftMin}
+            onChange={(e) => setDraftMin(e.target.value)}
+            style={{ flex: 1, padding: "7px 10px", background: D.s2, border: `1px solid ${D.ln}`, borderRadius: 6, color: D.ink, fontSize: 13, fontFamily: "inherit", outline: "none", width: 0 }}
+            aria-label="Min price"
+          />
+          <span style={{ color: D.mu, fontSize: 12 }}>—</span>
+          <input
+            value={draftMax}
+            onChange={(e) => setDraftMax(e.target.value)}
+            style={{ flex: 1, padding: "7px 10px", background: D.s2, border: `1px solid ${D.ln}`, borderRadius: 6, color: D.ink, fontSize: 13, fontFamily: "inherit", outline: "none", width: 0 }}
+            aria-label="Max price"
+          />
+        </div>
+      </div>
+
+      {/* Rank */}
+      <div style={{ padding: "0 12px", marginBottom: 16 }}>
+        <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 8 }}>Rank</div>
+        <select
+          value={draftRank}
+          onChange={(e) => setDraftRank(e.target.value)}
+          style={selectStyle}
+          aria-label="Rank filter"
+        >
+          {RANK_OPTIONS.map((o) => <option key={o}>{o}</option>)}
+        </select>
+      </div>
+
+      {/* Skin count */}
+      <div style={{ padding: "0 12px", marginBottom: 16 }}>
+        <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 8 }}>Skin count</div>
+        <select
+          value={draftSkins}
+          onChange={(e) => setDraftSkins(e.target.value)}
+          style={selectStyle}
+          aria-label="Skin count filter"
+        >
+          {SKIN_OPTIONS.map((o) => <option key={o}>{o}</option>)}
+        </select>
+      </div>
+
+      {/* Apply */}
+      <div style={{ padding: "0 12px" }}>
+        <button
+          onClick={applyFilters}
+          style={{
+            width: "100%", padding: 9, background: D.accS,
+            border: `1px solid ${D.la}`, borderRadius: 6,
+            color: D.acc, fontSize: 13, fontWeight: 500,
+            cursor: "pointer", fontFamily: "inherit",
+          }}
+        >
+          Apply filters
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-valorant-dark text-white">
-      <Sidebar stats={stats} />
-      <div className="lg:ml-64">
-        <Navbar onMenuClick={() => setMobileMenuOpen(!mobileMenuOpen)} />
-        <main className="p-6">
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold mb-2 text-white">Marketplace</h1>
-            <p className="text-gray-400">Browse and purchase game accounts</p>
+    <div style={{ minHeight: "100vh", display: "flex", background: D.bg, color: D.ink, fontFamily: "Inter, system-ui, sans-serif" }}>
+      <Sidebar stats={stats} filterPanel={filterPanel} />
+
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        {/* Sticky header: search + sort */}
+        <header style={{
+          padding: "14px 32px", borderBottom: `1px solid ${D.ln}`,
+          display: "flex", alignItems: "center", gap: 12,
+          background: D.bg, position: "sticky", top: 0, zIndex: 10,
+        }}>
+          <div style={{ flex: 1, position: "relative" }}>
+            <svg style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)" }}
+              width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={D.mu} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="text"
+              placeholder="Search by game, rank or seller…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ ...inputStyle, paddingLeft: 36 }}
+              aria-label="Search"
+            />
           </div>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortKey)}
+            style={{ padding: "9px 12px", background: D.s2, border: `1px solid ${D.ln}`, borderRadius: 6, color: D.ink, fontSize: 13, fontFamily: "inherit", outline: "none", cursor: "pointer" }}
+            aria-label="Sort listings"
+          >
+            {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </header>
 
-          {/* Search and Filters */}
-          <div className="mb-8 space-y-4">
-            <div className="flex gap-2">
-              <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <Input
-                  placeholder="Search accounts by name or seller..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 bg-gray-800 border-gray-700 text-white placeholder-gray-400"
-                />
-              </div>
-              <AdvancedFilter
-                accounts={accounts}
-                onFiltersChange={handleAdvancedFiltersChange}
-                currentFilters={advancedFilters}
-              />
-            </div>
-
-            {/* Game Type Filter */}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant={selectedGameType === null ? "default" : "outline"}
-                onClick={() => { setSelectedGameType(null); setAdvancedFilters(f => ({ ...f, gameType: "all" })); }}
-                className={
-                  selectedGameType === null
-                    ? "valorant-gradient"
-                    : "bg-gray-800 border-gray-600 text-gray-300 hover:bg-gray-700"
-                }
-              >
-                All Games
-              </Button>
-              {gameTypes.map((gt) => (
-                <Button
-                  key={gt.value}
-                  variant={selectedGameType === gt.value ? "default" : "outline"}
-                  onClick={() => { setSelectedGameType(gt.value); setAdvancedFilters(f => ({ ...f, gameType: gt.value })); }}
-                  className={
-                    selectedGameType === gt.value
-                      ? "valorant-gradient"
-                      : "bg-gray-800 border-gray-600 text-gray-300 hover:bg-gray-700"
-                  }
+        <div style={{ padding: 32 }}>
+          {/* Game type chips + count */}
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px 0", marginBottom: 24 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {GAME_TYPES.map((gt) => (
+                <button
+                  key={gt.label}
+                  style={chipStyle(selectedGame === gt.value)}
+                  onClick={() => setSelectedGame(gt.value)}
                 >
                   {gt.label}
-                </Button>
+                </button>
               ))}
             </div>
-
-            {/* Active Filter Summary */}
-            {hasActiveFilters(advancedFilters) && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-gray-400">Active filters:</span>
-                {getFilterSummary(advancedFilters).map((summary) => (
-                  <Badge key={summary} variant="outline" className="border-valorant-cyan text-valorant-cyan">
-                    {summary}
-                  </Badge>
-                ))}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearAdvancedFilters}
-                  className="text-gray-400 hover:text-white"
-                >
-                  <X className="w-3 h-3 mr-1" />
-                  Clear all
-                </Button>
-              </div>
-            )}
+            <span style={{ fontSize: 13, color: D.mu }}>{totalCount} accounts</span>
           </div>
 
-          {/* Results Info */}
-          <div className="mb-6">
-            <p className="text-gray-400">
-              Showing {accounts.length} of {totalCount} available accounts
-              {hasActiveFilters(advancedFilters) && accounts.length !== allAccounts.length && (
-                <span> ({allAccounts.length} matched API, {accounts.length} after filters)</span>
-              )}
-            </p>
-          </div>
-
-          {/* Loading State */}
+          {/* Loading */}
           {isLoading && (
-            <div className="text-center py-12">
-              <Loader2 className="w-8 h-8 text-valorant-cyan mx-auto mb-4 animate-spin" />
-              <p className="text-gray-400">Loading accounts...</p>
+            <div style={{ textAlign: "center", padding: "48px 0" }}>
+              <Loader2 style={{ width: 32, height: 32, color: D.acc, margin: "0 auto 16px", display: "block" }} className="animate-spin" />
+              <p style={{ color: D.mu, fontSize: 14 }}>Loading accounts…</p>
             </div>
           )}
 
-          {/* Error State */}
+          {/* Error */}
           {isError && (
-            <div className="text-center py-12">
-              <p className="text-red-400 mb-2">Failed to load accounts</p>
-              <p className="text-gray-500 text-sm">Make sure the API server is running</p>
+            <div style={{ textAlign: "center", padding: "48px 0" }}>
+              <p style={{ color: "#ef4444", marginBottom: 8, fontSize: 14 }}>Failed to load accounts</p>
+              <p style={{ color: D.mu, fontSize: 13 }}>Make sure the API server is running</p>
             </div>
           )}
 
-          {/* Accounts Grid */}
+          {/* Grid */}
           {!isLoading && !isError && accounts.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20 }}>
               {accounts.map((account, index) => (
                 <AccountCard key={account.id} account={account} index={index} />
               ))}
             </div>
           )}
 
+          {/* Empty state */}
           {!isLoading && !isError && accounts.length === 0 && (
-            <div className="text-center py-12">
-              <Filter className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-              <p className="text-gray-400 mb-2">No accounts found</p>
-              <p className="text-gray-500 text-sm">Try adjusting your search or filters</p>
+            <div style={{ textAlign: "center", padding: "48px 0" }}>
+              <Filter style={{ width: 48, height: 48, color: D.mu, margin: "0 auto 16px", display: "block" }} />
+              <p style={{ color: D.ink, fontSize: 14, marginBottom: 8 }}>No accounts match those filters.</p>
+              <p style={{ color: D.mu, fontSize: 13 }}>Try adjusting the filters or search term.</p>
             </div>
           )}
-
-        </main>
+        </div>
       </div>
     </div>
   );

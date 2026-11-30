@@ -1,4 +1,4 @@
-import { useParams, Navigate } from "react-router-dom";
+import { useParams, Navigate, Link } from "react-router-dom";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchGameAccount, toGameAccount, fetchCurrentUser, fetchComments, createComment } from "@/lib/api";
@@ -6,17 +6,37 @@ import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/Navbar";
 import Sidebar from "@/components/Sidebar";
 import { sampleAccounts } from "@/data/sampleData";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-import { Send, MessageCircle, Bell, Calendar, DollarSign, MapPin, User } from "lucide-react";
+import { Send, MessageCircle, CheckCircle, ShieldCheck, Clock } from "lucide-react";
+
+const D = {
+  bg: "#0d1117",
+  surface: "#141c24",
+  surface3: "#1a2332",
+  line: "rgba(255,255,255,0.08)",
+  lineActive: "rgba(0,229,255,0.40)",
+  ink: "#e8edf5",
+  muted: "#7889aa",
+  accent: "#00e5ff",
+  accentSoft: "#001f24",
+  cta: "#e63946",
+  gold: "#ffd700",
+  goldSoft: "#2a2200",
+  success: "#22c55e",
+  successSoft: "#0a1f0d",
+  warning: "#f59e0b",
+  warningSoft: "#241a04",
+};
+
+const gameTypeColors: Record<string, string> = {
+  Valorant: "#00e5ff",
+  CS2: "#f97316",
+  Fortnite: "#a855f7",
+  Steam: "#3b82f6",
+  LeagueOfLegends: "#60a5fa",
+  Overwatch: "#fb923c",
+};
+const gameTypeLabels: Record<string, string> = { LeagueOfLegends: "League of Legends" };
 
 export default function AccountDetails() {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +58,7 @@ export default function AccountDetails() {
   const queryClient = useQueryClient();
   const [newComment, setNewComment] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"details" | "comments">("details");
 
   const accountId = account ? Number(account.id) : 0;
   const { data: commentsData } = useQuery({
@@ -58,15 +79,14 @@ export default function AccountDetails() {
   const stats = {
     totalListings: sampleAccounts.length,
     averagePrice: Math.round(
-      sampleAccounts.reduce((s, a) => s + a.price, 0) /
-        sampleAccounts.length
+      sampleAccounts.reduce((s, a) => s + a.price, 0) / sampleAccounts.length
     ),
     featuredCount: sampleAccounts.filter((a) => a.featured).length,
   };
 
   if (!account && isLoading) {
     return (
-      <div className="min-h-screen bg-gray-900 text-gray-400 flex items-center justify-center">
+      <div style={{ minHeight: "100vh", background: D.bg, color: D.muted, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter, system-ui, sans-serif" }}>
         Loading account...
       </div>
     );
@@ -76,17 +96,8 @@ export default function AccountDetails() {
     return <Navigate to="/marketplace" replace />;
   }
 
-  const gameTypeColors: Record<string, string> = {
-    Valorant: "bg-valorant-red text-white",
-    CS2: "bg-orange-500 text-white",
-    Fortnite: "bg-purple-500 text-white",
-    Steam: "bg-blue-600 text-white",
-    LeagueOfLegends: "bg-blue-400 text-white",
-    Overwatch: "bg-orange-400 text-white",
-  };
-
-  const gameTypeLabels: Record<string, string> = { LeagueOfLegends: "League of Legends" };
-  const gameColor = gameTypeColors[account.accountType] || "bg-gray-500 text-white";
+  const gameColor = gameTypeColors[account.accountType] || D.muted;
+  const gameLabel = gameTypeLabels[account.accountType] ?? account.accountType;
 
   const handleCommentSubmit = () => {
     if (newComment.trim() && session?.access_token) {
@@ -94,329 +105,279 @@ export default function AccountDetails() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-valorant-dark text-white">
-      <Sidebar stats={stats} />
-      <div className="lg:ml-64">
-        <Navbar onMenuClick={() => setMobileMenuOpen(!mobileMenuOpen)} />
+  const statCards = [
+    { label: "Rank", value: account.rank || "N/A" },
+    { label: "Account Level", value: account.level || "N/A" },
+    { label: "Total Skins", value: account.numberOfSkins },
+    { label: "Region", value: "North America" },
+  ];
 
-        <main className="p-6">
-          {/* Header Section */}
-          <div className="mb-8">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-              <div>
-                <h1 className="text-3xl font-bold text-valorant-cyan mb-2">
-                  {account.accountName}
-                </h1>
-                <div className="flex flex-wrap gap-2">
-                  <Badge className={gameColor}>{gameTypeLabels[account.accountType] ?? account.accountType}</Badge>
-                  {account.rank && (
-                    <Badge variant="outline" className="border-valorant-purple text-valorant-purple">
-                      {account.rank}
-                    </Badge>
-                  )}
-                  <Badge
-                    variant="outline"
-                    className={`${
-                      account.verificationStatus === "Verified"
-                        ? "border-green-500 text-green-400"
-                        : account.verificationStatus === "Pending"
-                          ? "border-yellow-500 text-yellow-400"
-                          : "border-red-500 text-red-400"
-                    }`}
-                  >
-                    {account.verificationStatus.charAt(0).toUpperCase() +
-                      account.verificationStatus.slice(1)}
-                  </Badge>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  disabled={isOwner}
-                  className="border-valorant-cyan text-valorant-cyan hover:bg-valorant-cyan hover:text-black disabled:opacity-40 disabled:cursor-not-allowed"
-                  onClick={() => !isOwner && window.open(account.accountLink, "_blank")}
-                >
-                  View Profile
-                </Button>
-                {!isOwner && (
-                  <Button className="valorant-gradient hover:opacity-90">
-                    Buy Now
-                  </Button>
-                )}
-              </div>
-            </div>
+  const verificationColor =
+    account.verificationStatus === "Verified" ? D.success :
+    account.verificationStatus === "Pending" ? D.warning : "#ef4444";
+
+  const verificationBg =
+    account.verificationStatus === "Verified" ? D.successSoft :
+    account.verificationStatus === "Pending" ? D.warningSoft : "#1f0a0a";
+
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", background: D.bg, color: D.ink, fontFamily: "Inter, system-ui, sans-serif" }}>
+      <Sidebar stats={stats} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <main style={{ padding: "32px" }}>
+
+          {/* Breadcrumb */}
+          <div style={{ marginBottom: "24px", display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: D.muted }}>
+            <Link to="/marketplace" style={{ color: D.muted, textDecoration: "none" }}>Marketplace</Link>
+            <span>/</span>
+            <span style={{ color: D.ink }}>{account.accountName}</span>
           </div>
 
-          {/* Main Content Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Main Content - Details and Comments */}
-            <div className="lg:col-span-2 space-y-6">
-              <Tabs defaultValue="details" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 bg-gray-800 border border-gray-700">
-                  <TabsTrigger value="details">Details</TabsTrigger>
-                  <TabsTrigger value="comments" className="relative">
-                    Comments
-                    {comments.length > 0 && (
-                      <span className="ml-2 inline-flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-valorant-red rounded-full">
+          {/* Two-column layout */}
+          <div style={{ display: "flex", gap: "24px", alignItems: "flex-start" }}>
+
+            {/* Main column */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+
+              {/* Account header */}
+              <div style={{ marginBottom: "24px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "12px", flexWrap: "wrap" }}>
+                  <span style={{ padding: "4px 10px", borderRadius: "999px", background: `${gameColor}1a`, border: `1px solid ${gameColor}66`, color: gameColor, fontSize: "12px", fontWeight: 500 }}>
+                    {gameLabel}
+                  </span>
+                  <span style={{ padding: "4px 10px", borderRadius: "999px", background: verificationBg, border: `1px solid ${verificationColor}66`, color: verificationColor, fontSize: "12px", fontWeight: 500 }}>
+                    {account.verificationStatus}
+                  </span>
+                </div>
+                <h1 style={{ fontSize: "24px", fontWeight: 700, color: D.ink, margin: "0 0 4px", letterSpacing: "-0.01em" }}>
+                  {account.accountName}
+                </h1>
+                <p style={{ fontSize: "13px", color: D.muted }}>Sold by {account.sellerName}</p>
+              </div>
+
+              {/* Stats grid */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "24px" }} className="grid-cols-2 sm:grid-cols-4">
+                {statCards.map((s) => (
+                  <div key={s.label} style={{ background: D.surface3, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "16px" }}>
+                    <p style={{ fontSize: "12px", fontWeight: 500, color: D.muted, marginBottom: "6px" }}>{s.label}</p>
+                    <p style={{ fontSize: "20px", fontWeight: 600, color: D.ink, margin: 0 }}>{s.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Tabs */}
+              <div style={{ borderBottom: `1px solid ${D.line}`, marginBottom: "20px", display: "flex", gap: "0" }}>
+                {(["details", "comments"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    style={{
+                      padding: "10px 20px",
+                      background: "none",
+                      border: "none",
+                      borderBottom: activeTab === tab ? `2px solid ${D.accent}` : "2px solid transparent",
+                      color: activeTab === tab ? D.accent : D.muted,
+                      fontSize: "14px",
+                      fontWeight: activeTab === tab ? 600 : 400,
+                      cursor: "pointer",
+                      fontFamily: "inherit",
+                      marginBottom: "-1px",
+                      position: "relative",
+                    }}
+                  >
+                    {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                    {tab === "comments" && comments.length > 0 && (
+                      <span style={{ marginLeft: "6px", background: "#e63946", color: "white", borderRadius: "999px", fontSize: "11px", fontWeight: 700, padding: "1px 6px" }}>
                         {comments.length}
                       </span>
                     )}
-                  </TabsTrigger>
-                </TabsList>
+                  </button>
+                ))}
+              </div>
 
-                {/* Details Tab */}
-                <TabsContent value="details" className="space-y-4 mt-4">
-                  <Card className="bg-gray-800 border-gray-700">
-                    <CardHeader>
-                      <CardTitle className="text-valorant-gold">Account Information</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="flex items-start gap-3">
-                          <User className="w-5 h-5 text-valorant-cyan mt-1 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm text-gray-400">Account Name</p>
-                            <p className="font-semibold text-white">{account.accountName}</p>
-                          </div>
+              {/* Details tab */}
+              {activeTab === "details" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                  {/* Account info */}
+                  <div style={{ background: D.surface, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "20px" }}>
+                    <h3 style={{ fontSize: "16px", fontWeight: 600, color: D.gold, marginBottom: "16px", marginTop: 0 }}>Account information</h3>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                      {[
+                        { label: "Account name", value: account.accountName },
+                        { label: "Date listed", value: account.createdAt.toLocaleDateString() },
+                        { label: "Seller", value: account.sellerName },
+                        { label: "Region", value: "North America" },
+                      ].map((row) => (
+                        <div key={row.label}>
+                          <p style={{ fontSize: "12px", color: D.muted, marginBottom: "4px" }}>{row.label}</p>
+                          <p style={{ fontSize: "14px", fontWeight: 600, color: D.ink, margin: 0 }}>{row.value}</p>
                         </div>
-
-                        <div className="flex items-start gap-3">
-                          <Calendar className="w-5 h-5 text-valorant-cyan mt-1 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm text-gray-400">Date Created</p>
-                            <p className="font-semibold text-white">
-                              {account.createdAt.toLocaleDateString()}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start gap-3">
-                          <User className="w-5 h-5 text-valorant-cyan mt-1 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm text-gray-400">Created By</p>
-                            <p className="font-semibold text-white">{account.sellerName}</p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start gap-3">
-                          <MapPin className="w-5 h-5 text-valorant-cyan mt-1 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm text-gray-400">Account Region</p>
-                            <p className="font-semibold text-white">North America</p>
-                          </div>
-                        </div>
+                      ))}
+                    </div>
+                    {account.description && (
+                      <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: `1px solid ${D.line}` }}>
+                        <p style={{ fontSize: "12px", color: D.muted, marginBottom: "6px" }}>Description</p>
+                        <p style={{ fontSize: "14px", color: D.ink, lineHeight: "22px", margin: 0 }}>{account.description}</p>
                       </div>
+                    )}
+                  </div>
 
-                      {account.description && (
-                        <div className="pt-4 border-t border-gray-700">
-                          <p className="text-sm text-gray-400 mb-2">Description</p>
-                          <p className="text-white">{account.description}</p>
+                  {/* Game stats */}
+                  <div style={{ background: D.surface, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "20px" }}>
+                    <h3 style={{ fontSize: "16px", fontWeight: 600, color: D.gold, marginBottom: "16px", marginTop: 0 }}>Game statistics</h3>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                      {[
+                        { label: "Money spent (USD)", value: `$${account.moneySpent}`, color: D.gold },
+                        { label: "Game currency spent", value: `${account.gameMoneySpent.toLocaleString()} ${account.gameCurrency}`, color: D.accent },
+                        { label: "Total skins", value: String(account.numberOfSkins), color: D.ink },
+                        { label: "Account level", value: String(account.level || "N/A"), color: D.ink },
+                      ].map((s) => (
+                        <div key={s.label} style={{ background: D.surface3, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "14px" }}>
+                          <p style={{ fontSize: "12px", color: D.muted, marginBottom: "4px" }}>{s.label}</p>
+                          <p style={{ fontSize: "20px", fontWeight: 700, color: s.color, margin: 0 }}>{s.value}</p>
                         </div>
-                      )}
-                    </CardContent>
-                  </Card>
+                      ))}
+                    </div>
 
-                  <Card className="bg-gray-800 border-gray-700">
-                    <CardHeader>
-                      <CardTitle className="text-valorant-gold">Game Statistics</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="bg-valorant-dark/50 p-4 rounded-lg border border-valorant-cyan/20">
-                          <p className="text-sm text-gray-400">Money Spent (USD)</p>
-                          <p className="text-2xl font-bold text-valorant-gold">
-                            ${account.moneySpent}
-                          </p>
-                        </div>
-
-                        <div className="bg-valorant-dark/50 p-4 rounded-lg border border-valorant-cyan/20">
-                          <p className="text-sm text-gray-400">Game Currency Spent</p>
-                          <p className="text-2xl font-bold text-valorant-cyan">
-                            {account.gameMoneySpent.toLocaleString()} {account.gameCurrency}
-                          </p>
-                        </div>
-
-                        <div className="bg-valorant-dark/50 p-4 rounded-lg border border-valorant-cyan/20">
-                          <p className="text-sm text-gray-400">Total Skins</p>
-                          <p className="text-2xl font-bold text-white">{account.numberOfSkins}</p>
-                        </div>
-
-                        <div className="bg-valorant-dark/50 p-4 rounded-lg border border-valorant-cyan/20">
-                          <p className="text-sm text-gray-400">Account Level</p>
-                          <p className="text-2xl font-bold text-white">
-                            {account.level || "N/A"}
-                          </p>
-                        </div>
-                      </div>
-
-                      {account.skins.length > 0 && (
-                        <div className="pt-4 border-t border-gray-700">
-                          <h4 className="font-semibold text-valorant-gold mb-3">Account Skins</h4>
-                          <div className="space-y-2 max-h-64 overflow-y-auto">
-                            {account.skins.map((skin) => (
-                              <div
-                                key={skin.id}
-                                className="skin-card p-3 rounded flex justify-between items-center hover:bg-valorant-purple/20 transition-colors"
-                              >
-                                <div>
-                                  <p className="font-medium text-white">{skin.name}</p>
-                                  <p className="text-xs text-gray-400">
-                                    {skin.weaponType} • {skin.skinType}
-                                  </p>
-                                </div>
-                                <p className="font-bold text-valorant-gold">
-                                  {skin.price} {skin.currency}
-                                </p>
+                    {account.skins.length > 0 && (
+                      <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: `1px solid ${D.line}` }}>
+                        <h4 style={{ fontSize: "14px", fontWeight: 600, color: D.gold, marginBottom: "12px", marginTop: 0 }}>Account skins</h4>
+                        <div style={{ maxHeight: "256px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "6px" }}>
+                          {account.skins.map((skin) => (
+                            <div
+                              key={skin.id}
+                              style={{ padding: "10px 12px", borderRadius: "6px", background: D.surface3, display: "flex", justifyContent: "space-between", alignItems: "center" }}
+                            >
+                              <div>
+                                <p style={{ fontSize: "14px", fontWeight: 500, color: D.ink, margin: "0 0 2px" }}>{skin.name}</p>
+                                <p style={{ fontSize: "12px", color: D.muted, margin: 0 }}>{skin.weaponType} · {skin.skinType}</p>
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-
-                  <Card className="bg-gray-800 border-gray-700">
-                    <CardHeader>
-                      <CardTitle className="text-valorant-gold flex items-center gap-2">
-                        <DollarSign className="w-5 h-5" />
-                        Selling Price
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="bg-gradient-to-r from-valorant-gold/20 to-valorant-red/20 border border-valorant-gold/30 rounded-lg p-4">
-                        <p className="text-sm text-gray-300 mb-1">Account Selling Price</p>
-                        <p className="text-4xl font-bold text-valorant-gold">${account.price}</p>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </TabsContent>
-
-                {/* Comments Tab */}
-                <TabsContent value="comments" className="space-y-4 mt-4">
-                  {/* Comment Form */}
-                  <Card className="bg-gray-800 border-gray-700">
-                    <CardContent className="pt-6">
-                      <div className="flex gap-3">
-                        <Input
-                          placeholder="Write a comment..."
-                          value={newComment}
-                          onChange={(e) => setNewComment(e.target.value)}
-                          onKeyPress={(e) => {
-                            if (e.key === "Enter") {
-                              handleCommentSubmit();
-                            }
-                          }}
-                          className="bg-gray-700 border-gray-600 text-white placeholder-gray-400"
-                        />
-                        <Button
-                          onClick={handleCommentSubmit}
-                          className="valorant-gradient hover:opacity-90"
-                          disabled={!newComment.trim() || submitComment.isPending || !session}
-                        >
-                          <Send className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Comments List */}
-                  {comments.length > 0 ? (
-                    <div className="space-y-3">
-                      {comments.map((comment) => (
-                        <Card
-                          key={comment.id}
-                          className="bg-gray-800 border-gray-700 hover:border-valorant-cyan/30 transition-colors"
-                        >
-                          <CardContent className="pt-6">
-                            <div className="flex gap-3">
-                              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-valorant-red to-valorant-gold flex items-center justify-center flex-shrink-0">
-                                <span className="font-bold text-sm text-white">
-                                  {comment.authorName.charAt(0)}
-                                </span>
-                              </div>
-                              <div className="flex-1">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <p className="font-semibold text-white">{comment.authorName}</p>
-                                  <p className="text-xs text-gray-400">
-                                    {new Date(comment.createdDate).toLocaleDateString()}
-                                  </p>
-                                  {comment.isEdited && (
-                                    <p className="text-xs text-gray-500">(edited)</p>
-                                  )}
-                                </div>
-                                <p className="text-gray-300">{comment.content}</p>
-                              </div>
+                              <p style={{ fontSize: "14px", fontWeight: 700, color: D.gold, margin: 0 }}>{skin.price} {skin.currency}</p>
                             </div>
-                          </CardContent>
-                        </Card>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Comments tab */}
+              {activeTab === "comments" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {/* Comment input */}
+                  <div style={{ background: D.surface, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "16px", display: "flex", gap: "10px" }}>
+                    <input
+                      placeholder="Write a comment..."
+                      value={newComment}
+                      onChange={(e) => setNewComment(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") handleCommentSubmit(); }}
+                      style={{ flex: 1, background: D.surface3, border: `1px solid ${D.line}`, borderRadius: "6px", padding: "10px 12px", color: D.ink, fontSize: "14px", fontFamily: "inherit", outline: "none" }}
+                    />
+                    <button
+                      onClick={handleCommentSubmit}
+                      disabled={!newComment.trim() || submitComment.isPending || !session}
+                      style={{ padding: "10px 16px", background: D.cta, border: "none", borderRadius: "6px", color: "white", cursor: "pointer", display: "flex", alignItems: "center", opacity: (!newComment.trim() || !session) ? 0.5 : 1 }}
+                    >
+                      <Send style={{ width: "16px", height: "16px" }} />
+                    </button>
+                  </div>
+
+                  {comments.length > 0 ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                      {comments.map((comment) => (
+                        <div key={comment.id} style={{ background: D.surface, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "16px", display: "flex", gap: "12px" }}>
+                          <div style={{ width: "40px", height: "40px", borderRadius: "999px", background: "#1a2332", border: `1px solid ${D.line}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                            <span style={{ fontWeight: 700, fontSize: "14px", color: D.accent }}>{comment.authorName.charAt(0)}</span>
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+                              <span style={{ fontWeight: 600, fontSize: "14px", color: D.ink }}>{comment.authorName}</span>
+                              <span style={{ fontSize: "12px", color: D.muted }}>{new Date(comment.createdDate).toLocaleDateString()}</span>
+                              {comment.isEdited && <span style={{ fontSize: "12px", color: D.muted }}>(edited)</span>}
+                            </div>
+                            <p style={{ fontSize: "14px", color: D.ink, margin: 0, lineHeight: "22px" }}>{comment.content}</p>
+                          </div>
+                        </div>
                       ))}
                     </div>
                   ) : (
-                    <Card className="bg-gray-800 border-gray-700">
-                      <CardContent className="pt-6">
-                        <div className="text-center py-8">
-                          <MessageCircle className="w-8 h-8 text-gray-500 mx-auto mb-2" />
-                          <p className="text-gray-400">No comments yet. Be the first to comment!</p>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <div style={{ background: D.surface, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "48px 24px", textAlign: "center" }}>
+                      <MessageCircle style={{ width: "32px", height: "32px", color: D.muted, margin: "0 auto 12px", display: "block" }} />
+                      <p style={{ color: D.muted, fontSize: "14px", margin: 0 }}>No comments yet. Be the first to comment!</p>
+                    </div>
                   )}
-                </TabsContent>
-              </Tabs>
+                </div>
+              )}
             </div>
 
-            {/* Notification Trail Sidebar */}
-            <div className="lg:col-span-1">
-              <Card className="bg-gray-800 border-gray-700 sticky top-24">
-                <CardHeader>
-                  <CardTitle className="text-valorant-gold flex items-center gap-2">
-                    <Bell className="w-5 h-5" />
-                    Notification Trail
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-center py-8">
-                    <Bell className="w-8 h-8 text-gray-500 mx-auto mb-2" />
-                    <p className="text-gray-400 text-sm">No notifications yet</p>
-                  </div>
-                </CardContent>
-              </Card>
+            {/* Right sticky sidebar */}
+            <div style={{ width: "320px", flexShrink: 0, position: "sticky", top: "24px" }}>
 
-              {/* Quick Info Card */}
-              <Card className="bg-gray-800 border-gray-700 mt-6">
-                <CardHeader>
-                  <CardTitle className="text-valorant-gold">Seller Information</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div>
-                    <p className="text-sm text-gray-400">Seller Name</p>
-                    <p className="font-semibold text-white">{account.sellerName}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-400">Status</p>
-                    <Badge
-                      variant="outline"
-                      className={`${
-                        account.transactionStatus === "Available"
-                          ? "border-green-500 text-green-400"
-                          : account.transactionStatus === "Pending"
-                            ? "border-yellow-500 text-yellow-400"
-                            : "border-gray-500 text-gray-300"
-                      }`}
-                    >
-                      {account.transactionStatus.charAt(0).toUpperCase() +
-                        account.transactionStatus.slice(1)}
-                    </Badge>
-                  </div>
-                  <Button
-                    variant="outline"
-                    className="w-full border-valorant-cyan text-valorant-cyan hover:bg-valorant-cyan hover:text-black mt-4"
+              {/* Price + actions */}
+              <div style={{ background: D.surface, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "24px", marginBottom: "16px" }}>
+                <div style={{ marginBottom: "20px" }}>
+                  <p style={{ fontSize: "12px", color: D.muted, marginBottom: "4px" }}>Selling price</p>
+                  <p style={{ fontSize: "32px", fontWeight: 700, color: D.ink, letterSpacing: "-0.02em", margin: 0 }}>${account.price}</p>
+                </div>
+                {!isOwner && (
+                  <button
+                    onClick={() => window.open(account.accountLink, "_blank")}
+                    style={{ width: "100%", padding: "12px", background: D.cta, border: "none", borderRadius: "6px", color: "white", fontSize: "14px", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", marginBottom: "10px" }}
                   >
-                    Contact Seller
-                  </Button>
-                </CardContent>
-              </Card>
+                    Buy now
+                  </button>
+                )}
+                <button
+                  style={{ width: "100%", padding: "12px", background: "transparent", border: `1px solid ${D.lineActive}`, borderRadius: "6px", color: D.accent, fontSize: "14px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}
+                >
+                  Save listing
+                </button>
+
+                {/* Trust badges */}
+                <div style={{ marginTop: "20px", paddingTop: "20px", borderTop: `1px solid ${D.line}`, display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {[
+                    "Verified seller account",
+                    "Secure escrow payment",
+                    "24h delivery guarantee",
+                  ].map((badge) => (
+                    <div key={badge} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <CheckCircle style={{ width: "16px", height: "16px", color: D.success, flexShrink: 0 }} />
+                      <span style={{ fontSize: "13px", color: D.ink }}>{badge}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Seller card */}
+              <div style={{ background: D.surface, border: `1px solid ${D.line}`, borderRadius: "8px", padding: "20px" }}>
+                <h3 style={{ fontSize: "14px", fontWeight: 600, color: D.gold, marginBottom: "16px", marginTop: 0 }}>Seller information</h3>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "16px" }}>
+                  <div style={{ width: "44px", height: "44px", borderRadius: "999px", background: D.surface3, border: `1px solid ${D.line}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <span style={{ fontWeight: 700, fontSize: "16px", color: D.accent }}>{account.sellerName.charAt(0)}</span>
+                  </div>
+                  <div>
+                    <p style={{ fontWeight: 600, fontSize: "14px", color: D.ink, margin: "0 0 2px" }}>{account.sellerName}</p>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      <span style={{ width: "7px", height: "7px", borderRadius: "999px", background: D.success, display: "inline-block" }} />
+                      <span style={{ fontSize: "12px", color: D.muted }}>Online</span>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ marginBottom: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span style={{ fontSize: "12px", color: D.muted }}>Status</span>
+                    <span style={{ fontSize: "12px", fontWeight: 500, color: account.transactionStatus === "Available" ? D.success : D.warning }}>
+                      {account.transactionStatus}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  style={{ width: "100%", padding: "10px", background: "transparent", border: `1px solid ${D.lineActive}`, borderRadius: "6px", color: D.accent, fontSize: "14px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}
+                >
+                  Message seller
+                </button>
+              </div>
             </div>
           </div>
         </main>

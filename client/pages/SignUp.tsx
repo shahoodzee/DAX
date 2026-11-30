@@ -2,33 +2,64 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { createUser } from "@/lib/api";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
-import {
-  Github,
-  Mail,
-  Lock,
-  Loader2,
-  Chrome,
-  ShieldCheck,
-  Calendar,
-  User,
-  AtSign,
-  Phone,
-  Globe,
-} from "lucide-react";
-
+import { Loader2 } from "lucide-react";
 import CountryCodeSelect from "@/components/CountryCodeSelect";
+
+const S = {
+  page: {
+    minHeight: "100vh",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "16px",
+    background: "radial-gradient(ellipse 900px 600px at 40% 50%, rgba(230,57,70,0.04) 0%, transparent 60%), #0d1117",
+    fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+  } as React.CSSProperties,
+  wrap: { width: "100%", maxWidth: "440px" } as React.CSSProperties,
+  logoRow: { textAlign: "center", marginBottom: "28px" } as React.CSSProperties,
+  logoInner: { display: "inline-flex", alignItems: "center", gap: "10px", marginBottom: "4px" } as React.CSSProperties,
+  logoBox: {
+    width: "36px", height: "36px", background: "#00e5ff", borderRadius: "8px",
+    display: "flex", alignItems: "center", justifyContent: "center",
+  } as React.CSSProperties,
+  logoLetter: { color: "#0d1117", fontWeight: 900, fontSize: "17px", letterSpacing: "-0.04em" } as React.CSSProperties,
+  logoName: { color: "#e8edf5", fontWeight: 800, fontSize: "22px", letterSpacing: "-0.04em" } as React.CSSProperties,
+  tagline: { color: "#7889aa", fontSize: "13px", marginTop: "2px" } as React.CSSProperties,
+  card: {
+    background: "#141c24", border: "1px solid rgba(255,255,255,0.08)",
+    borderRadius: "12px", padding: "28px",
+  } as React.CSSProperties,
+  heading: { color: "#e8edf5", fontSize: "18px", fontWeight: 700, letterSpacing: "-0.02em", marginBottom: "4px" } as React.CSSProperties,
+  sub: { color: "#7889aa", fontSize: "13px", marginBottom: "24px" } as React.CSSProperties,
+  fieldGap: { display: "flex", flexDirection: "column", gap: "14px" } as React.CSSProperties,
+  grid2: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" } as React.CSSProperties,
+  phoneGrid: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "8px", alignItems: "start" } as React.CSSProperties,
+  label: { display: "block", fontSize: "12px", fontWeight: 500, color: "#7889aa", marginBottom: "6px" } as React.CSSProperties,
+  input: {
+    width: "100%", padding: "10px 12px", fontSize: "14px", fontFamily: "inherit",
+    color: "#e8edf5", background: "#0d1117", border: "1px solid rgba(255,255,255,0.08)",
+    borderRadius: "6px", outline: "none", boxSizing: "border-box",
+  } as React.CSSProperties,
+  select: {
+    width: "100%", padding: "10px 12px", fontSize: "14px", fontFamily: "inherit",
+    color: "#e8edf5", background: "#0d1117", border: "1px solid rgba(255,255,255,0.08)",
+    borderRadius: "6px", outline: "none", boxSizing: "border-box",
+  } as React.CSSProperties,
+  termsRow: { display: "flex", alignItems: "flex-start", gap: "10px" } as React.CSSProperties,
+  checkbox: { width: "16px", height: "16px", marginTop: "1px", accentColor: "#00e5ff", flexShrink: 0 } as React.CSSProperties,
+  termsText: { fontSize: "12px", color: "#7889aa", lineHeight: "1.5" } as React.CSSProperties,
+  termsLink: { color: "#00e5ff", textDecoration: "none" } as React.CSSProperties,
+  submitBtn: {
+    width: "100%", padding: "11px", background: "#e63946", border: "none",
+    borderRadius: "6px", color: "#ffffff", fontSize: "14px", fontWeight: 600,
+    cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center",
+    justifyContent: "center", gap: "8px",
+  } as React.CSSProperties,
+  divider: { marginTop: "20px", paddingTop: "20px", borderTop: "1px solid rgba(255,255,255,0.08)", textAlign: "center" } as React.CSSProperties,
+  signinText: { fontSize: "13px", color: "#7889aa" } as React.CSSProperties,
+  signinLink: { color: "#00e5ff", fontWeight: 500, textDecoration: "none" } as React.CSSProperties,
+};
 
 export default function SignUp() {
   const navigate = useNavigate();
@@ -82,260 +113,177 @@ export default function SignUp() {
       toast({ title: "Account created", description: "Welcome aboard!" });
       navigate("/");
     } catch (err: any) {
-      toast({
-        title: "Sign up failed",
-        description: err.message,
-        variant: "destructive",
-      });
+      toast({ title: "Sign up failed", description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
   };
 
-  const onSSO = (provider: "google" | "github" | "sso") => {
-    toast({
-      title: "Coming soon",
-      description: `${provider.toUpperCase()} sign-up will be available shortly.`,
-    });
-  };
-
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-gray-900 via-gray-800 to-valorant-dark text-white">
-      <Card className="w-full max-w-xl bg-gray-900/60 border-gray-700">
-        <CardHeader>
-          <CardTitle className="text-white">Create account</CardTitle>
-          <CardDescription className="text-gray-400">
-            Sign up with email and details, or use single sign-on.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSignUp} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName" className="text-white">First name</Label>
-                <div className="relative">
-                  <User
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    size={18}
-                  />
-                  <Input
-                    id="firstName"
-                    required
-                    placeholder="John"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName" className="text-white">Last name</Label>
-                <div className="relative">
-                  <User
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    size={18}
-                  />
-                  <Input
-                    id="lastName"
-                    required
-                    placeholder="Doe"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
-                  />
-                </div>
-              </div>
+    <div style={S.page}>
+      <div style={S.wrap}>
+        <div style={S.logoRow}>
+          <div style={S.logoInner}>
+            <div style={S.logoBox}>
+              <span style={S.logoLetter}>D</span>
             </div>
+            <span style={S.logoName}>DAX</span>
+          </div>
+          <div style={S.tagline}>Game account marketplace</div>
+        </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="username" className="text-white">Preferred username (optional)</Label>
-              <div className="relative">
-                <AtSign
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                  size={18}
-                />
-                <Input
-                  id="username"
-                  placeholder="johndoe"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
-                />
-              </div>
-            </div>
+        <div style={S.card}>
+          <div style={S.heading}>Create your account</div>
+          <div style={S.sub}>Join thousands of buyers and sellers on DAX</div>
 
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-white">Email</Label>
-              <div className="relative">
-                <Mail
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                  size={18}
-                />
-                <Input
-                  id="email"
-                  type="email"
+          <form onSubmit={onSignUp} style={S.fieldGap}>
+            <div style={S.grid2}>
+              <div>
+                <label htmlFor="firstName" style={S.label}>First name</label>
+                <input
+                  id="firstName"
                   required
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
+                  placeholder="First name"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  style={S.input}
+                />
+              </div>
+              <div>
+                <label htmlFor="lastName" style={S.label}>Last name</label>
+                <input
+                  id="lastName"
+                  required
+                  placeholder="Last name"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  style={S.input}
                 />
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label className="text-white">Phone</Label>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <CountryCodeSelect
-                    value={phoneCode}
-                    onChange={setPhoneCode}
-                  />
-                </div>
-                <div className="col-span-2 relative">
-                  <Phone
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    size={18}
-                  />
-                  <Input
-                    inputMode="tel"
-                    placeholder="123456789"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
-                  />
-                </div>
-              </div>
+            <div>
+              <label htmlFor="username" style={S.label}>Username (optional)</label>
+              <input
+                id="username"
+                placeholder="Choose a unique username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                style={S.input}
+              />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="dob" className="text-white">Date of birth</Label>
-              <div className="relative">
-                <Calendar
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                  size={18}
-                />
-                <Input
+            <div>
+              <label htmlFor="email" style={S.label}>Email address</label>
+              <input
+                id="email"
+                type="email"
+                required
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                style={S.input}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="password" style={S.label}>Password</label>
+              <input
+                id="password"
+                type="password"
+                required
+                placeholder="At least 8 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                style={S.input}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="confirm" style={S.label}>Confirm password</label>
+              <input
+                id="confirm"
+                type="password"
+                required
+                placeholder="Repeat password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                style={S.input}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="country" style={S.label}>Country</label>
+              <select
+                id="country"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                style={S.select}
+              >
+                <option value="">Select your country</option>
+                <option>Pakistan</option>
+                <option>United States</option>
+                <option>United Kingdom</option>
+                <option>Germany</option>
+                <option>Australia</option>
+                <option>Canada</option>
+                <option>India</option>
+                <option>Turkey</option>
+                <option>Brazil</option>
+              </select>
+            </div>
+
+            <div style={S.grid2}>
+              <div>
+                <label htmlFor="dob" style={S.label}>Date of birth</label>
+                <input
                   id="dob"
                   type="date"
                   required
                   value={dob}
                   onChange={(e) => setDob(e.target.value)}
-                  className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
+                  style={S.input}
                 />
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="country" className="text-white">Country</Label>
-              <div className="relative">
-                <Globe
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                  size={18}
-                />
-                <Input
-                  id="country"
-                  placeholder="e.g., Pakistan"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="password" className="text-white">Password</Label>
-                <div className="relative">
-                  <Lock
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    size={18}
-                  />
-                  <Input
-                    id="password"
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirm" className="text-white">Confirm Password</Label>
-                <div className="relative">
-                  <ShieldCheck
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    size={18}
-                  />
-                  <Input
-                    id="confirm"
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    className="pl-10 bg-gray-800 border-gray-600 text-white placeholder:text-gray-400"
+              <div>
+                <label style={S.label}>Phone number</label>
+                <div style={S.phoneGrid}>
+                  <CountryCodeSelect value={phoneCode} onChange={setPhoneCode} />
+                  <input
+                    inputMode="tel"
+                    placeholder="123456789"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    style={S.input}
                   />
                 </div>
               </div>
             </div>
 
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                "Create account"
-              )}
-            </Button>
+            <div style={S.termsRow}>
+              <input type="checkbox" id="terms" required style={S.checkbox} />
+              <label htmlFor="terms" style={S.termsText}>
+                I agree to the{" "}
+                <a href="#" style={S.termsLink}>Terms of Service</a>{" "}
+                and{" "}
+                <a href="#" style={S.termsLink}>Privacy Policy</a>.
+                I confirm I am 18 years or older.
+              </label>
+            </div>
+
+            <button type="submit" disabled={loading} style={S.submitBtn}>
+              {loading ? <Loader2 size={16} className="animate-spin" /> : "Create account"}
+            </button>
           </form>
 
-          <div className="my-6 flex items-center gap-2 text-xs text-gray-400">
-            <div className="h-px flex-1 bg-gray-700" />
-            <span>OR CONTINUE WITH</span>
-            <div className="h-px flex-1 bg-gray-700" />
+          <div style={S.divider}>
+            <span style={S.signinText}>
+              Already have an account?{" "}
+              <Link to="/login" style={S.signinLink}>Sign in</Link>
+            </span>
           </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onSSO("google")}
-              className="border-gray-700 text-white bg-gray-800 hover:bg-gray-700"
-            >
-              <Chrome /> Google
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onSSO("github")}
-              className="border-gray-700 text-white bg-gray-800 hover:bg-gray-700"
-            >
-              <Github /> GitHub
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onSSO("sso")}
-              className="border-gray-700 text-white bg-gray-800 hover:bg-gray-700"
-            >
-              SSO
-            </Button>
-          </div>
-        </CardContent>
-        <CardFooter className="justify-center">
-          <p className="text-sm text-gray-400">
-            Already have an account?{" "}
-            <Link
-              to="/login"
-              className="text-valorant-cyan underline-offset-4 hover:underline"
-            >
-              Sign in
-            </Link>
-          </p>
-        </CardFooter>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

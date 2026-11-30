@@ -18,8 +18,32 @@
     --valorant-purple: 270 50% 40%;
     --valorant-blue: 215 100% 50%;
     --valorant-green: 120 100% 25%;
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 217 33% 7%;
+    --foreground: 210 20% 92%;
+
+    /* DAX Design System */
+    --dax-s1: #0d1117;
+    --dax-s2: #141c24;
+    --dax-s3: #1a2332;
+    --dax-line: rgba(255,255,255,0.08);
+    --dax-line-active: rgba(0,229,255,0.40);
+    --dax-ink: #e8edf5;
+    --dax-mu: #7889aa;
+    --dax-acc: #00e5ff;
+    --dax-acc-h: #00b8cc;
+    --dax-acc-s: #001f24;
+    --dax-on-acc: #0d1117;
+    --dax-cta: #e63946;
+    --dax-cta-h: #b52d38;
+    --dax-on-cta: #ffffff;
+    --dax-gold: #ffd700;
+    --dax-gold-s: #2a2200;
+    --dax-ok: #22c55e;
+    --dax-ok-s: #0a1f0d;
+    --dax-warn: #f59e0b;
+    --dax-warn-s: #241a04;
+    --dax-err: #ef4444;
+    --dax-err-s: #1f0a0a;
 
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
